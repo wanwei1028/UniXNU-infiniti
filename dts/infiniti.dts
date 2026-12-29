@@ -1,0 +1,33 @@
+/dts-v1/;
+/include/ "sm8850.dtsi"
+
+/ {
+    model = "OnePlus 15 (infiniti)";
+    compatible = "oneplus,infiniti", "qcom,sm8850", "qcom,canoe";
+
+    // Initial 2 GiB window is within the target's Android System RAM range.
+    // Confirm the same range in the UEFI memory map before XNU handoff.
+    memory@8c0000000 {
+        device_type = "memory";
+        reg = <0x00000008 0xc0000000 0x00000000 0x80000000>;
+    };
+
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+
+        gpu_microcode_mem: gpu_microcode_region@9959a000 {
+            reg = <0x0 0x9959a000 0x0 0x2000>;
+            no-map;
+        };
+
+        // Verified from Mu-Silicium Platforms/OnePlus/infinitiPkg/Library/MemoryMapLib/MemoryMapLib.c
+        // Panel: 1272x2772 @ 32bpp BGRA
+        splash_region: splash_region@fc800000 {
+            label = "cont_splash_region";
+            reg = <0x0 0xfc800000 0x0 0x02b00000>;
+            no-map;
+        };
+    };
+};

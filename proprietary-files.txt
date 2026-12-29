@@ -1,0 +1,8 @@
+# Local firmware inputs for OnePlus 15 (PLK110 / infiniti / SM8850)
+# Paths are relative to the device checkout's .cache/firmware/ directory.
+# Format: <relative_path>|<sha256>|<source_note>
+# The pins identify tested PLK110 inputs. The original OTA build and partition paths are unverified.
+adreno/gen80200_gmu.bin|259c6a9f3b59333da4d99a966dc313853b571989b35022464ceb38e9aaef4e8c|Stock PLK110 Adreno 840 GMU, 114231 bytes
+adreno/gen80200_sqe.fw|1f1c7bae8050a9910902ec42b3d741ff3a68bc21114dea966a502ade2a9b606d|Stock PLK110 Adreno 840 SQE, 121172 bytes
+adreno/gen80200_aqe.fw|ed7916ca84e663d63fa94b0d40cc8c222e362e6cff860c539a8cca30d3721b68|Stock PLK110 Adreno 840 AQE, 25880 bytes
+adreno/gen80200_zap.mbn|966b850685b61ae0df5749d9a5e6093954182b05534fd15b90f209031b46b0b2|Stock PLK110 Adreno 840 ZAP, 12088 bytes

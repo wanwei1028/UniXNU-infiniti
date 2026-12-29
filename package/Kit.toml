@@ -1,0 +1,6 @@
+# Board kit manifest for OnePlus 15 (Infiniti / SM8850)
+# Mapped into out/infiniti/<os_profile>/<config>/tree/kits/infiniti/ during assembly.
+version = 1
+
+[match]
+arch = "aarch64"

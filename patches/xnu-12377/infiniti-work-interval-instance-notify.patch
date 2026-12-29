@@ -1,0 +1,127 @@
+diff --git a/bsd/kern/sys_work_interval.c b/bsd/kern/sys_work_interval.c
+index 527f029..e8f4b4a 100644
+--- a/bsd/kern/sys_work_interval.c
++++ b/bsd/kern/sys_work_interval.c
+@@ -40,6 +40,28 @@
+ 
+ #include <sys/proc.h>
+ #include <kern/policy_internal.h>
++#include <mach/mach_time.h>
++#include <os/atomic_private.h>
++
++struct work_interval_instance_user {
++	uint64_t wi_interval_id;
++	uint64_t wi_instance_id;
++	uint64_t wi_start;
++	uint64_t wi_finish;
++	uint64_t wi_deadline;
++	uint64_t wi_complexity;
++	uint32_t wi_create_flags;
++	uint32_t _pad;
++};
++_Static_assert(sizeof(struct work_interval_instance_user) == 56,
++    "work_interval_instance_user must be 56 bytes");
++_Static_assert(offsetof(struct work_interval_instance_user, wi_instance_id) == 8,
++    "wi_instance_id offset");
++
++#define WI_NOTIFY_DEDUP_SLOTS 64u
++static _Atomic uint64_t wi_instance_seq = 0;
++/* Encodes (wi_instance_id << 1) | missed_bit to deduplicate OP_UPDATE vs OP_FINISH per frame. */
++static _Atomic uint64_t wi_notified_slots[WI_NOTIFY_DEDUP_SLOTS];
+ 
+ /* Board bring-up diagnostic: the last work-interval CREATE2 results, read by the boot-progress banner. */
+ char native_wi_log[4][100];
+@@ -291,11 +315,91 @@ work_interval_ctl(__unused proc_t p, struct work_interval_ctl_args *uap,
+ 	 */
+ 	case 6:
+ 	case 7:
+-	case 8:
+-		if (uap->arg == USER_ADDR_NULL || uap->work_interval_id == 0) {
++	case 8: {
++		struct work_interval_instance_user inst;
++
++		if (uap->arg == USER_ADDR_NULL || uap->work_interval_id == 0 ||
++		    uap->len < sizeof(inst)) {
+ 			return EINVAL;
+ 		}
++		error = copyin(uap->arg, &inst, sizeof(inst));
++		if (error != 0) {
++			return error;
++		}
++		const uint32_t complexity_flags =
++		    (inst.wi_complexity > UINT32_MAX) ? UINT32_MAX : (uint32_t)inst.wi_complexity;
++		if (operation == 6) {
++			uint64_t inst_id;
++			do {
++				inst_id = os_atomic_inc(&wi_instance_seq, relaxed);
++			} while (inst_id == 0);
++			error = copyout(&inst_id,
++			    uap->arg + offsetof(struct work_interval_instance_user, wi_instance_id),
++			    sizeof(inst_id));
++			if (error != 0) {
++				return error;
++			}
++		} else if (operation == 7) {
++			if (inst.wi_instance_id == 0 ||
++			    (inst.wi_create_flags & WORK_INTERVAL_FLAG_IGNORED) != 0) {
++				break;
++			}
++			/* Only notify on OP_UPDATE when it carries a completed interval; pure deadline updates defer to OP_FINISH. */
++			if (inst.wi_start == 0 || inst.wi_finish <= inst.wi_start) {
++				break;
++			}
++			const uint64_t missed =
++			    (inst.wi_deadline > inst.wi_start && inst.wi_finish > inst.wi_deadline) ? 1ULL : 0ULL;
++			const uint64_t slot_val = (inst.wi_instance_id << 1) | missed;
++			const uint32_t slot_idx = (uint32_t)(inst.wi_instance_id & (WI_NOTIFY_DEDUP_SLOTS - 1u));
++			const uint64_t prev = os_atomic_load(&wi_notified_slots[slot_idx], relaxed);
++			if ((prev >> 1) == inst.wi_instance_id && ((prev & 1ULL) >= missed)) {
++				break;
++			}
++			os_atomic_store(&wi_notified_slots[slot_idx], slot_val, relaxed);
++			struct kern_work_interval_args inst_kwi_args = {
++				.work_interval_id = uap->work_interval_id,
++				.start = inst.wi_start,
++				.finish = inst.wi_finish,
++				.deadline = inst.wi_deadline,
++				.next_start = inst.wi_deadline,
++				.notify_flags = complexity_flags,
++				.create_flags = inst.wi_create_flags,
++				.urgency = 0,
++			};
++			(void)kern_work_interval_notify(current_thread(), &inst_kwi_args);
++		} else if (operation == 8) {
++			if (inst.wi_instance_id == 0 ||
++			    (inst.wi_create_flags & WORK_INTERVAL_FLAG_IGNORED) != 0) {
++				break;
++			}
++			uint64_t finish = inst.wi_finish ? inst.wi_finish : mach_absolute_time();
++			if (inst.wi_start != 0 && finish < inst.wi_start) {
++				finish = inst.wi_start;
++			}
++			const uint64_t missed =
++			    (inst.wi_start != 0 && inst.wi_deadline > inst.wi_start && finish > inst.wi_deadline) ? 1ULL : 0ULL;
++			const uint64_t slot_val = (inst.wi_instance_id << 1) | missed;
++			const uint32_t slot_idx = (uint32_t)(inst.wi_instance_id & (WI_NOTIFY_DEDUP_SLOTS - 1u));
++			const uint64_t prev = os_atomic_load(&wi_notified_slots[slot_idx], relaxed);
++			if ((prev >> 1) == inst.wi_instance_id && ((prev & 1ULL) >= missed)) {
++				break;
++			}
++			os_atomic_store(&wi_notified_slots[slot_idx], slot_val, relaxed);
++			struct kern_work_interval_args inst_kwi_args = {
++				.work_interval_id = uap->work_interval_id,
++				.start = inst.wi_start,
++				.finish = finish,
++				.deadline = inst.wi_deadline,
++				.next_start = inst.wi_deadline,
++				.notify_flags = complexity_flags,
++				.create_flags = inst.wi_create_flags,
++				.urgency = 0,
++			};
++			(void)kern_work_interval_notify(current_thread(), &inst_kwi_args);
++		}
+ 		break;
++	}
+ 
+ 	default:
+ 		return ENOTSUP;

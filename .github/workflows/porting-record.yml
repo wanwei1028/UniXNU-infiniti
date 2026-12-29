@@ -1,0 +1,10 @@
+name: Device documentation
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  porting-record:
+    uses: UniXNU/UniXNU/.github/workflows/porting-record.yml@71222d64edd2abc26488368adf49898a08c5b0ed

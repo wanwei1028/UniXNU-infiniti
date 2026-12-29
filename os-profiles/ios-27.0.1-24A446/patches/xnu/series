@@ -1,0 +1,4 @@
+# Darwin ABI dependencies from the pinned framework tree.
+arch:../../../patches/xnu-12377/darwin26-syscalls.patch
+arch:../../../patches/xnu-12377/darwin26-kpi.patch
+arch:../../../patches/xnu-12377/darwin26-shared-region.patch

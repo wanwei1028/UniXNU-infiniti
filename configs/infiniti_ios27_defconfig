@@ -1,0 +1,13 @@
+# Kernel configuration for OnePlus 15 (Infiniti / SM8850) — arm64e (iOS / iPadOS 27.0.1)
+CONFIG_XNU_SOURCE_CORECRYPTO14=y
+CONFIG_XNU_SOURCE_PTHREAD=y
+CONFIG_XNU_ARM_DT_PLATFORM=y
+CONFIG_XNU_ARMCPU=y
+CONFIG_XNU_CRYPTO_BOOTSTRAP="source"
+# The 24A446 fileset prelink converts the native arm64e kernel's chained fixups.
+CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
+CONFIG_XNU_SOURCE_STORAGE=y
+CONFIG_XNU_NATIVE_RAM_BLOCK=y
+# Host source baseline. Device-specific storage and GPU integration are separate.
+# CONFIG_XNU_NATIVE_UFS is not set
+# CONFIG_XNU_NATIVE_ADRENO is not set

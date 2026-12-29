@@ -1,0 +1,5 @@
+# Optional workstation-specific paths belong in an ignored local.toml.
+# The public checks use the locked Git feeds without overrides.
+[local]
+# drivers = "/absolute/path/to/driver-checkouts"
+# kits = "/absolute/path/to/kit-checkouts"

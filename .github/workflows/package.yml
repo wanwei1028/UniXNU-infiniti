@@ -1,0 +1,50 @@
+name: Source and package preflight
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: UniXNU-infiniti
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU
+          ref: 71222d64edd2abc26488368adf49898a08c5b0ed
+          path: UniXNU
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the device tree compiler
+        run: |
+          if ! command -v dtc > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y device-tree-compiler
+          fi
+      - name: Verify the source lock, tree and package plan
+        shell: bash
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          git submodule update --init --recursive --depth 1 --jobs 4
+          device="$GITHUB_WORKSPACE/UniXNU-infiniti"
+          args=(-D "$device" --os ios-27.0.1-24A446)
+          ./unixnu fetch "${args[@]}"
+          git -C "$device" diff --exit-code -- unixnu.lock
+          ./unixnu defconfig infiniti_ios27_defconfig "${args[@]}"
+          ./unixnu status --json "${args[@]}" > "$RUNNER_TEMP/infiniti.json"
+          ./unixnu tree "${args[@]}"
+          ./unixnu release --no-deps --check "${args[@]}"
+          python3 "$device/scripts/check-source.py" "$RUNNER_TEMP/infiniti.json"
